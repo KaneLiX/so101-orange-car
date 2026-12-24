@@ -13,12 +13,14 @@ imitation learning. Everything runs natively on Windows 11 with one laptop GPU a
 > **Status:** evaluated with a fixed layout: the camera stand holds the paper down, the car starts at random places beside it.
 > The final evaluation was planned with 20 trials and stopped after 6 (all successful); it is not a full 20-trial result.
 >
-> **In progress:** v4 is trained on 133 cleaned-up demonstrations (see below) but has **not been tested on the robot yet**. The published
-> model is v3.
+> **Newest result:** v4, trained on 133 cleaned-up demonstrations, scored **16/20** (80 %, 95 % CI 58-92 %) with a new position of camera and
+> paper. All 4 failures started in an area with almost no demonstrations ([details](#where-v4-fails)). The published model is still v3,
+> which has not been tested with this new layout.
 
 | Result | Value |
 |---|---|
-| **Success rate on the real robot (v3)** | 6/6 with the paper at its usual place (95 % CI 61-100 %); not tested with the paper elsewhere |
+| **Success rate on the real robot (v4)** | 16/20 (95 % CI 58-92 %), new camera and paper position |
+| Success rate on the real robot (v3) | 6/6 with the paper at its usual place (95 % CI 61-100 %); not tested with the paper elsewhere |
 | Demonstrations (v3) | 136 scripted episodes (45 min), all accepted by the referee; 106 by lamp light, 30 by daylight |
 | Training | 60,000 steps in 99 min on an RTX 5080 Laptop GPU |
 | Open-loop error on 14 held-out episodes | 1.0-2.2 deg per arm joint (mean over 100-step chunks; not a success rate) |
@@ -31,7 +33,21 @@ imitation learning. Everything runs natively on Windows 11 with one laptop GPU a
 | v1, temporal ensembling | same | 3/6 | froze above the paper when the car was gripped at its wide part: *holding* looked like *already released* |
 | v2, grip augmentation | 56 demos | 4/5 by the referee, stopped early; in the 5th trial the video shows the car on the paper, the referee had seen only part of the sheet | gripper readings varied during training; the scripted reset then dragged the camera stand |
 | **v3**, varied demos, two kinds of light | 136 demos | **6/6**, stopped early | the paper was at the same image position in every demo; 56 demos showed the car lying on its side, hanging or upside down |
-| v4, clean demos | 133 demos: 80 of the old ones + 53 new ones with another camera and paper position | not tested yet | the new grip rule recorded the last 20 demos without a single tipped car |
+| v4, clean demos | 133 demos: 80 of the old ones + 53 new ones with another camera and paper position | **16/20** | the new grip rule recorded the last 20 demos without a single tipped car, but the start positions left a gap close to the paper: all 4 failures lie there |
+
+### Where v4 fails
+
+![Start positions of the 20 trials and of the demonstrations](docs/images/v4_starts.png)
+
+Around each successful start there are 7-25 demonstrations (of the 53 with the new camera position) within 40 px, around the 4 failed ones 0 or 1. In the failures the hand
+stopped to the right of the car and hesitated until the time limit; once it touched the car and tipped it over. The next step is to
+record demonstrations in that gap.
+
+The 20 trials were run in two parts (12 + 8, new random starts, same model and settings): after trial 12 the scripted reset could not
+reach the car any more, because the camera stand had slid by 4 mm. The reset then fetched the car and the run went on. No trial was
+repeated or left out.
+
+### Notes on the smaller runs
 
 The small runs (3-6 trials) guided development; they are too short for a comparison of success rates.
 
@@ -110,8 +126,8 @@ training -> inference on synthetic episodes.
 - The paper has a fixed place: it was at the same image position in every demonstration of v3, so that policy may have learned the place
   rather than the look of the paper. It was never tested with the paper elsewhere. An option to vary it (`--move-paper`) exists but has
   only been tested in simulation.
-- Start positions cover only a small area in front of the gripper; expect failures outside it.
-- One car, one table, two lighting situations; the final evaluation was done by daylight only, with one camera position.
+- Start positions cover only a small area in front of the gripper; expect failures outside it (measured for v4, see above).
+- One car, one table, two lighting situations; v3 was evaluated by daylight, v4 by lamp light, each with one camera position.
 - A car gripped off-centre hangs nose-down; when it is put down it can push the unfixed paper (seen in 1 of 22 correctly started trials).
 - The referee can be fooled if the car is held perfectly still in the image while the arm keeps moving.
 
