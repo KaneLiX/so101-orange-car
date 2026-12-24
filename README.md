@@ -34,6 +34,7 @@ imitation learning. Everything runs natively on Windows 11 with one laptop GPU a
 | v2, grip augmentation | 56 demos | 4/5 by the referee, stopped early; in the 5th trial the video shows the car on the paper, the referee had seen only part of the sheet | gripper readings varied during training; the scripted reset then dragged the camera stand |
 | **v3**, varied demos, two kinds of light | 136 demos | **6/6**, stopped early | the paper was at the same image position in every demo; 56 demos showed the car lying on its side, hanging or upside down |
 | v4, clean demos | 133 demos: 80 of the old ones + 53 new ones with another camera and paper position | **16/20** | the new grip rule recorded the last 20 demos without a single tipped car, but the start positions left a gap close to the paper: all 4 failures lie there |
+| v5 (experiment): v4 + 20 min of further training | 15 demos after camera and paper were moved once more, 53 earlier ones | 6/10 with the car on its wheels; 6/8 more trials do not count as regular, because the scripted reset had tipped the car on its side | the paper was at the edge of the reach: in 3 of the 4 regular failures the car stood on the paper with its bucket over the edge |
 
 ### Where v4 fails
 

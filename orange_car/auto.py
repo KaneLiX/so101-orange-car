@@ -61,6 +61,7 @@ def run(cfg: dict, index: dict[str, int], root: Path, have: int, episodes: int, 
     ds, expert = None, None
     try:
         expert = Expert(robot, Geometry.load(), cfg, stop=lambda: events["stop_recording"] or (OUT / "STOP").exists(), speed=speed)
+        expert.spread = [] if vary else None
         gap = np.abs(expert.arm() - HOME).max()
         print(f"moving to the start pose (largest joint move {gap:.0f} deg)", flush=True)
         up = expert.q.copy()
@@ -121,6 +122,8 @@ def run(cfg: dict, index: dict[str, int], root: Path, have: int, episodes: int, 
             if shift is not None and shift > 12:
                 v = None  # what was recorded no longer fits the calibration it was made with
                 print(f"  the camera was moved during this attempt; {expert.find_camera(OUT / 'calib')}", flush=True)
+            else:
+                expert.follow_camera(shift)
             n_frames = len(recorder.log)
             save_rgb(OUT / "auto_last.jpg", robot.get_observation()["front"])
             keep = v is not None and v.success

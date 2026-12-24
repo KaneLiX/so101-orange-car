@@ -112,6 +112,7 @@ class Expert:
         self.stuck = 0
         self.place_fix = np.zeros(2)  # learned: where the car lands minus where it was aimed (m)
         self.follows = 0.0  # learned: share of the hand's way that the sheet follows when it is dragged
+        self.spread = None  # set to [] to spread the car's start positions evenly (see table_target)
         self.disturb = None  # set to a Disturbance while recording varied demonstrations
         self.offset = np.zeros(5)
         self.on_frame = None  # callback(observation, action) while recording
@@ -298,6 +299,16 @@ class Expert:
         return best[1], best[3]
 
     def table_target(self, paper, rng, other=None) -> tuple[np.ndarray, float]:
+        """Start position for the car. Random; while recording (`spread`) the one of several random ones that is farthest from all
+        earlier ones, also close to the paper: v4 failed exactly where the random start positions had left a gap."""
+        if self.spread is None:
+            return self.random_target(paper, rng, other)
+        new = [self.random_target(paper, rng, other, off=8) for _ in range(12)]
+        far = lambda t: min((math.hypot(*(t[0] - o[0]), 0.03 * math.sin(math.radians(t[1] - o[1]))) for o in self.spread), default=0)  # noqa: E731
+        self.spread.append(max(new, key=far))
+        return self.spread[-1]
+
+    def random_target(self, paper, rng, other=None, off: float = 20) -> tuple[np.ndarray, float]:
         """Random start position for the car, beside the paper, roughly pointing away from the arm.
         `other`: a second outline (px) to stay clear of, where the paper may be as well."""
         hulls = [np.asarray(h, np.float32).reshape(-1, 1, 2) for h in ([paper.hull] if other is None else [paper.hull, other])]
@@ -309,7 +320,7 @@ class Expert:
             if np.linalg.norm(xy - self.geo.point(HOME)[:2]) < 0.075:
                 continue  # not under the waiting hand
             border = np.concatenate([np.linspace(box[i], box[(i + 1) % 4], 5) for i in range(4)])
-            if not self.in_view(box, 20) or max(cv2.pointPolygonTest(h, (float(a), float(b)), True) for h in hulls for a, b in border) > -20:
+            if not self.in_view(box, 20) or max(cv2.pointPolygonTest(h, (float(a), float(b)), True) for h in hulls for a, b in border) > -off:
                 continue  # keep the whole car in view and off the paper
             try:  # it must also be possible to pick it up again, from either side and slightly off target
                 self.pitch_for(xy, axis + 90)
@@ -684,6 +695,14 @@ class Expert:
         self.geo.save(source="earlier calibration, slide of the camera measured on the table's grain", **slide[2])
         cv2.imwrite(str(VIEW), cv2.cvtColor(now, cv2.COLOR_RGB2BGR))
         return slide[2]
+
+    def follow_camera(self, shift: float | None) -> bool:
+        """At HOME, `shift` = camera_offset(): follow a slide of a few mm at once. In the v4 test small slides added up until the
+        scripted reset missed the car. True if the calibration was changed."""
+        if shift is None or not 3 < shift <= 12 or not VIEW.exists() or not (slide := self.relocate()):
+            return False
+        print(f"  the camera has slid by {slide['mm']:.0f} mm: followed", flush=True)
+        return True
 
     def find_camera(self, folder: Path) -> str:
         """At HOME: make the calibration fit the camera's present position, whatever happened to it. Unchanged: keep it;

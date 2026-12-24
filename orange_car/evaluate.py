@@ -152,7 +152,7 @@ def run(cfg: dict, index: dict[str, int], policy: str, root: Path, episodes: int
     listener, events = init_keyboard_listener()
     ds, expert, done = None, None, 0
     try:
-        expert = Expert(robot, Geometry.load(), cfg, stop=lambda: events["stop_recording"])
+        expert = Expert(robot, Geometry.load(), cfg, stop=lambda: events["stop_recording"] or (OUT / "STOP").exists())
         limits = Limits(expert.geo, cfg["eval"]["limits"], low, high)
         act(expert.obs)  # the first inference is slow: do it before anything moves
         expert.takeover()
@@ -189,6 +189,8 @@ def run(cfg: dict, index: dict[str, int], policy: str, root: Path, episodes: int
             shift = expert.camera_offset(130)
             if shift is None or shift > 12:  # only the resets and the safety limits use the calibration, never the policy
                 print(f"  {expert.find_camera(OUT / 'calib')}", flush=True)
+                limits.geo = expert.geo
+            elif expert.follow_camera(shift):
                 limits.geo = expert.geo
     except Stop as e:
         print(f"STOPPED after {done} trials: {e}", flush=True)

@@ -161,3 +161,26 @@ def test_hanging_car_is_noticed():
 
     assert held_level(look("held_1_before.jpg"), look("held_1_after.jpg"))
     assert not held_level(look("held_2_before.jpg"), look("held_2_after.jpg"))
+
+
+def test_recording_spreads_the_start_positions():
+    """Best-of-many choice: no start position close to an earlier one, unlike purely random ones."""
+    expert = Expert.__new__(Expert)
+    expert.random_target = lambda paper, rng, other=None, off=20: (rng.uniform((0.15, -0.1), (0.26, 0.14)), rng.uniform(-35, 35))
+    nearest = lambda pts: min(np.linalg.norm(a - b) for i, a in enumerate(pts) for b in pts[:i])  # noqa: E731
+    even, chance = [], []
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        expert.spread = []
+        even.append(nearest([expert.table_target(None, rng)[0] for _ in range(20)]))
+        assert len(expert.spread) == 20
+        expert.spread = None
+        chance.append(nearest([expert.table_target(None, rng)[0] for _ in range(20)]))
+    assert np.median(even) > 2 * np.median(chance)
+
+
+def test_small_camera_slides_are_followed(monkeypatch):
+    expert, done = Expert.__new__(Expert), []
+    expert.relocate = lambda: done.append(1) or {"mm": 4.0}
+    assert [expert.follow_camera(s) for s in (None, 1.0, 5.0, 13.0, float("inf"))] == [False, False, True, False, False]
+    assert len(done) == 1
