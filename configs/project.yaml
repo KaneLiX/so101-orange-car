@@ -1,0 +1,70 @@
+# Single source of truth for hardware, task and training settings.
+task: "Pick up the orange toy car and place it on the white paper"
+
+robot:    {type: so101_follower, port: COM4, id: my_follower}   # white arm, 12 V
+teleop:   {type: so101_leader,   port: COM3, id: my_leader}     # black arm, 5 V
+
+# Windows hands out camera indices in an order that changes on every re-plug, so a camera is
+# identified by its USB instance path and its index is looked up at start-up.
+# After moving a camera to another USB port run:  run.ps1 cams --assign front=<index> wrist=<index>
+cameras:
+  width: 640
+  height: 480
+  fps: 30
+  front: "7&2857d67"      # overhead view: sees car + paper (also used for success detection)
+  wrist: "6&2cb0479d"     # camera on the gripper
+
+dataset:
+  repo_id: local/so101_orange_car   # local name; the real account is only given to `publish`
+  episode_time_s: 60                # upper limit: press -> as soon as the arm is back at its start pose
+  reset_time_s: 30                  # put the car back on the table, then press ->
+  vcodec: h264                      # CPU H.264; "auto" picks h264_nvenc, which rejects LeRobot's default GOP settings
+
+train:
+  policy: act
+  batch_size: 8
+  mixed_precision: true             # measured: 556 -> 291 ms per step on the RTX 5080 Laptop
+  steps: 50000
+  save_freq: 10000
+  eval_split: 0.1                   # episodes held out to watch over-fitting
+  eval_steps: 2000
+  num_workers: 4
+  grip_variation: true              # vary the gripper opening while the car is held (orange_car/augment.py)
+
+eval:
+  episodes: 20
+  replan: 1                         # steps executed before the policy looks again; 1 = temporal ensembling
+  episode_time_s: 40                # demonstrations take 20-22 s
+  reset_time_s: 30                  # only with --manual
+  limits:                           # a policy command outside these is limited, or ends the trial as failed
+    joint_margin_deg: 5             # beyond the range of the demonstrated actions
+    max_step_deg: 4.0               # per 1/30 s; demonstrations: at most 1.8
+    max_step_gripper: 15.0          # demonstrations: at most 11.9
+    min_height_m: -0.004            # measured hand height; demonstrations: at least +0.0056
+    min_command_m: -0.010           # commanded hand height; demonstrations: at least +0.0104
+    min_y_m: -0.160                 # camera stand; demonstrations: at least -0.143
+    camera_y: -0.224                # where the camera was when min_y_m was chosen; the limit moves with it
+
+# Success detection on the overhead camera (see orange_car/perception.py, judge.py)
+perception:
+  # OpenCV 8-bit Lab. Lab separates lightness from colour, so glare on the glossy table does not
+  # look like paper (it does in HSV). Measured on the real scene:
+  #   table a 129-137, b 129-154 | car a >= 148 | paper a 113-123, b 104-125 | glare a 125-130, b 125-128
+  car_min_a: 146
+  car_above_table_a: 14     # daylight: table a 142 (up to 152), car mostly >= 158
+  car_min_b: 140
+  car_min_area: 400         # px at 640x480; upside down the car shows only ~700 px of orange, the table < 20
+  paper_min_l: 150
+  paper_below_table_a: 7    # Lab a at least this much below the wood in the same image (lamp and daylight alike)
+  paper_max_b: 134
+  paper_min_area: 15000
+
+expert:
+  min_y: -0.135             # m; keep the hand this far left of the camera stand, which stands on the paper's right half
+  camera_y: -0.224          # m; where the camera was then: the limit moves with the camera
+
+judge:
+  min_inside: 0.8           # fraction of the car's pixels that must lie on the paper
+  still_px: 4.0             # the car counts as resting while it stays within this radius
+  min_retreat_deg: 10.0     # the arm must then move this far while the car stays put (= released)
+  sample_hz: 6

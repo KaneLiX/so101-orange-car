@@ -1,0 +1,6 @@
+# Python 3.12. On Windows install the CUDA build of torch first (PyPI only has CPU wheels):
+#   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+# FFmpeg 4-8 must be on PATH (torchcodec 0.11 does not support FFmpeg 9).
+lerobot[core_scripts,training,feetech]==0.6.1
+matplotlib>=3.10
+pytest
